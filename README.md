@@ -2,6 +2,8 @@
 
 区县级精度的 IP 归属地查询工具。后端封装国内数据源，前端单文件页面。
 
+> 仓库地址：https://github.com/zlalduene/ip-to-location
+
 ## 启动
 
 **双击 `start.bat`**（推荐）——会自动启动服务并打开浏览器页面。
