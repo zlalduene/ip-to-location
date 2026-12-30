@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IP 归属地查询 · 区县级精度</title>
+<style>
+:root{
+  --bg:#f7f8fa; --card:#ffffff; --fg:#1a1d21; --muted:#6b7280; --line:#e5e7eb;
+  --line-soft:#eef0f3; --accent:#2563eb; --accent-soft:#eff6ff;
+  --ok:#059669; --ok-soft:#ecfdf5; --warn:#b45309; --warn-soft:#fffbeb; --err:#dc2626; --err-soft:#fef2f2;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1115; --card:#171a1f; --fg:#e8eaed; --muted:#9aa3ae; --line:#272b32; --line-soft:#1f2329;
+    --accent:#60a5fa; --accent-soft:#16233c; --ok:#34d399; --ok-soft:#0f2a22; --warn:#fbbf24; --warn-soft:#2a2110;
+    --err:#f87171; --err-soft:#2b1416;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:960px;margin:0 auto;padding:32px 20px 64px}
+header{margin-bottom:28px}
+h1{font-size:22px;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px;margin:0}
+.badge-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;background:var(--line-soft);color:var(--mututed);border:1px solid var(--line)}
+.tag.on{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.tag .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.search-row{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text],textarea{
+  flex:1;min-width:200px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;
+  background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:14px;outline:none;
+}
+textarea{flex:none;width:100%;min-height:96px;font-size:13px;line-height:1.7;resize:vertical;margin-top:10px}
+input[type=text]:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+button{
+  padding:11px 18px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);
+  font-family:var(--sans);font-size:14px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s;
+}
+button:hover:not(:disabled){background:var(--line-soft)}
+button:disabled{opacity:.55;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover:not(:disabled){filter:brightness(1.08)}
+.tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.tab{padding:8px 14px;border:none;background:none;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);font-size:14px;margin-bottom:-1px}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.hint{color:var(--muted);font-size:12.5px;margin:12px 0 0}
+.status{padding:10px 14px;border-radius:10px;font-size:13.5px;margin-bottom:14px;display:none}
+.status.show{display:block}
+.status.err{background:var(--err-soft);color:var(--err)}
+.status.ok{background:var(--ok-soft);color:var(--ok)}
+.res-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.res-ip{font-family:var(--mono);font-size:22px;font-weight:600;letter-spacing:-.02em;word-break:break-all}
+.res-loc{color:var(--muted);font-size:14px;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12px;padding:5px 11px;border-radius:8px;background:var(--line-soft);color:var(--muted);border:1px solid var(--line)}
+.chip.p4{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip.p3{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.chip.p2,.chip.p1{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.field{background:var(--bg);border:1px solid var(--line-soft);border-radius:10px;padding:12px 14px}
+.field dt{font-size:12px;color:var(--muted);margin-bottom:3px}
+.field dd{margin:0;font-size:14px;font-weight:500;word-break:break-all}
+.note{margin-top:16px;padding:12px 14px;background:var(--warn-soft);color:var(--warn);border-radius:10px;font-size:13px;display:none}
+.note.show{display:block}
+.hist{margin-top:8px}
+.hist-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
+.hist-item:last-child{border-bottom:none}
+.hist-left{display:flex;align-items:center;gap:10px;min-width:0}
+.hist-ip{font-family:var(--mono);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-loc{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-btn{border:none;background:none;color:var(--muted);padding:4px 6px;font-size:12px;cursor:pointer;border-radius:6px}
+.hist-btn:hover{background:var(--line-soft);color:var(--err)}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line-soft);word-break:break-all}
+th{color:var(--muted);font-weight:500;font-size:12px}
+tbody tr:last-child td{border-bottom:none}
+.tbl-wrap{overflow-x:auto}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:560px){
+  .wrap{padding:20px 14px 48px}
+  h1{font-size:19px}
+  .res-ip{font-size:18px}
+  .search-row{flex-direction:column}
+  .search-row button{width:100%}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>IP 归属地查询</h1>
+    <p class="sub">区县级精度 · 数据源 ip.cn（ipip 同源国内库），失败自动降级</p>
+    <div class="badge-row">
+      <span class="tag on" id="tagPrec"><span class="dot"></span>区县级</span>
+      <span class="tag"><span class="dot"></span>支持 IPv4 / IPv6</span>
+      <span class="tag"><span class="dot"></span>批量最多 50 条</span>
+    </div>
+  </header>
+
+  <div class="status" id="status"></div>
+
+  <section class="card">
+    <div class="tabs">
+      <button class="tab active" data-tab="single">单个查询</button>
+      <button class="tab" data-tab="batch">批量查询</button>
+    </div>
+
+    <div id="pane-single">
+      <div class="search-row">
+        <input type="text" id="ipInput" placeholder="输入 IP 地址，如 183.156.25.200" autocomplete="off" spellcheck="false">
+        <button class="primary" id="btnQuery">查询</button>
+        <button id="btnSelf">查我的 IP</button>
+      </div>
+      <p class="hint">留空直接点「查询」，等同于查我的 IP。Enter 快速提交。</p>
+    </div>
+
+    <div id="pane-batch" hidden>
+      <textarea id="batchInput" placeholder="每行一个 IP，最多 50 条&#10;183.156.25.200&#10;8.8.8.8" spellcheck="false"></textarea>
+      <div class="search-row" style="margin-top:10px">
+        <button class="primary" id="btnBatch">批量查询</button>
+        <button id="btnBatchClear">清空</button>
+      </div>
+    </div>
+
+    <div class="note" id="note"></div>
+  </section>
+
+  <section class="card" id="resultCard" hidden>
+    <div class="res-top">
+      <div>
+        <div class="res-ip" id="rIp">—</div>
+        <div class="res-loc" id="rLoc">—</div>
+      </div>
+      <div class="chips">
+        <span class="chip" id="rPrec">—</span>
+        <span class="chip" id="rSrc">—</span>
+        <span class="chip" id="rVer">—</span>
+      </div>
+    </div>
+    <dl class="grid" id="rFields"></dl>
+  </section>
+
+  <section class="card" id="batchCard" hidden>
+    <div class="res-top" style="margin-bottom:12px">
+      <div>
+        <div class="res-ip" id="bCount" style="font-size:16px">批量结果</div>
+        <div class="res-loc" id="bSummary"></div>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:34%">IP</th><th style="width:38%">归属地</th><th style="width:16%">运营商</th><th style="width:12%">精度</th></tr></thead>
+        <tbody id="bBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="histCard" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <div style="font-size:14px;font-weight:500">查询历史</div>
+      <button class="hist-btn" id="btnHistClear">清空</button>
+    </div>
+    <div class="hist" id="histList"></div>
+  </section>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var statusEl=$('status'), noteEl=$('note');
+  var history=[];
+
+  function setStatus(msg,kind){
+    if(!msg){ statusEl.className='status'; statusEl.textContent=''; return; }
+    statusEl.className='status show '+(kind||'err');
+    statusEl.textContent=msg;
+  }
+  function setNote(msg){
+    if(!msg){ noteEl.className='note'; noteEl.textContent=''; return; }
+    noteEl.className='note show'; noteEl.textContent=msg;
+  }
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function addHistory(ip,loc){
+    if(!ip) return;
+    history = history.filter(function(h){ return h.ip!==ip; });
+    history.unshift({ip:ip,loc:loc});
+    if(history.length>12) history.length=12;
+    renderHistory();
+  }
+  function renderHistory(){
+    if(!history.length){ $('histCard').hidden=true; return; }
+    $('histCard').hidden=false;
+    $('histList').innerHTML = history.map(function(h){
+      return '<div class="hist-item"><div class="hist-left">'+
+        '<span class="hist-ip">'+esc(h.ip)+'</span>'+
+        '<span class="hist-loc">'+esc(h.loc||'')+'</span>'+
+        '</div><button class="hist-btn" data-del="'+esc(h.ip)+'">删除</button></div>';
+    }).join('');
+  }
+
+  function precisionClass(level){ return 'p'+(level||1); }
+
+  function renderResult(d){
+    $('resultCard').hidden=false;
+    $('rIp').textContent = d.ip || '—';
+    $('rLoc').textContent = d.location || '未知位置';
+
+    var p=$('rPrec'); p.textContent=d.precision||'未知'; p.className='chip '+precisionClass(d.precisionLevel);
+    $('rSrc').textContent = d.sourceLabel || d.source || '—';
+    $('rVer').textContent = d.version || '—';
+
+    var rows=[];
+    rows.push(['国家/地区', d.country||'—']);
+    rows.push(['省份', d.province||'—']);
+    rows.push(['城市', d.city||'—']);
+    rows.push(['区县', d.district||'—']);
+    rows.push(['运营商', d.isp||'—']);
+    if(d.timezone) rows.push(['时区', d.timezone]);
+    if(typeof d.latitude==='number') rows.push(['经纬度', d.latitude.toFixed(4)+', '+d.longitude.toFixed(4)+'（市级中心）']);
+    $('rFields').innerHTML = rows.map(function(r){
+      return '<div class="field"><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>';
+    }).join('');
+
+    if(d.fallback){
+      setNote('主数据源失败，已降级至 '+d.sourceLabel+'。原始错误：'+(d.fallbackFrom||[]).map(function(s){return s;}).join('、'));
+    } else {
+      setNote('');
+    }
+    addHistory(d.ip, d.location);
+  }
+
+  function query(ip){
+    setStatus('查询中…','ok');
+    setNote('');
+    $('resultCard').hidden=true;
+    var url='/api/query'+(ip?'?ip='+encodeURIComponent(ip):'');
+    fetch(url)
+      .then(function(r){ return r.json().then(function(j){ return {status:r.status,body:j}; }); })
+      .then(function(res){
+        if(!res.body || !res.body.ok){
+          setStatus((res.body&&res.body.error)||'查询失败');
+          return;
+        }
+        setStatus('');
+        renderResult(res.body.data);
+      })
+      .catch(function(e){ setStatus('网络错误：'+e.message); });
+  }
+
+  function batch(){
+    var raw=$('batchInput').value;
+    var ips=raw.split(/[\s,;]+/).map(function(s){return s.trim();}).filter(Boolean);
+    if(!ips.length){ setStatus('请输入至少一个 IP'); return; }
+    if(ips.length>50){ setStatus('单次最多查询 50 个 IP，当前 '+ips.length+' 个'); return; }
+    setStatus('批量查询中…（共 '+ips.length+' 条）','ok');
+    $('batchCard').hidden=true;
+    fetch('/api/batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ips:ips})})
+      .then(function(r){ return r.json().then(function(j){ return {status:r.status,body:j}; }); })
+      .then(function(res){
+        if(!res.body || !res.body.ok){ setStatus((res.body&&res.body.error)||'批量查询失败'); return; }
+        var rs=res.body.results||[];
+        var okCount=rs.filter(function(x){return x.ok;}).length;
+        setStatus('');
+        $('batchCard').hidden=false;
+        $('bCount').textContent='批量结果 · '+res.body.count+' 条';
+        var districts={}; var fallbackCount=0;
+        rs.forEach(function(x){
+          if(x.ok&&x.data.district) districts[x.data.district]=1;
+          if(x.ok&&x.data.fallback) fallbackCount++;
+        });
+        var summary='成功 '+okCount+' / '+res.body.count+' 条';
+        if(Object.keys(districts).length) summary+=' · 覆盖 '+Object.keys(districts).length+' 个区县';
+        if(fallbackCount) summary+=' · '+fallbackCount+' 条走了降级源';
+        $('bSummary').textContent=summary;
+        $('bBody').innerHTML=rs.map(function(x){
+          if(!x.ok) return '<tr><td>'+esc(x.ip)+'</td><td colspan="2" style="color:var(--err)">'+esc(x.error)+'</td><td>—</td></tr>';
+          var d=x.data;
+          return '<tr><td style="font-family:var(--mono)">'+esc(d.ip)+'</td><td>'+esc(d.location||'—')+'</td><td>'+esc(d.isp||'—')+'</td><td><span class="chip '+precisionClass(d.precisionLevel)+'">'+esc(d.precision)+'</span></td></tr>';
+        }).join('');
+        rs.forEach(function(x){ if(x.ok) addHistory(x.data.ip,x.data.location); });
+      })
+      .catch(function(e){ setStatus('网络错误：'+e.message); });
+  }
+
+  document.querySelectorAll('.tab').forEach(function(t){
+    t.addEventListener('click',function(){
+      document.querySelectorAll('.tab').forEach(function(x){ x.classList.remove('active'); });
+      t.classList.add('active');
+      var isBatch = t.dataset.tab==='batch';
+      $('pane-single').hidden=isBatch;
+      $('pane-batch').hidden=!isBatch;
+      setStatus('');
+    });
+  });
+
+  $('btnQuery').addEventListener('click',function(){ query($('ipInput').value.trim()); });
+  $('btnSelf').addEventListener('click',function(){ query(''); });
+  $('ipInput').addEventListener('keydown',function(e){ if(e.key==='Enter') query($('ipInput').value.trim()); });
+  $('btnBatch').addEventListener('click',batch);
+  $('btnBatchClear').addEventListener('click',function(){ $('batchInput').value=''; setStatus(''); });
+  $('btnHistClear').addEventListener('click',function(){ history=[]; renderHistory(); });
+  $('histList').addEventListener('click',function(e){
+    var t=e.target.closest('[data-del]');
+    if(!t) return;
+    history=history.filter(function(h){ return h.ip!==t.getAttribute('data-del'); });
+    renderHistory();
+  });
+
+  query('');
+})();
+</script>
+</body>
+</html>

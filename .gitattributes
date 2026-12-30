@@ -1,0 +1,11 @@
+# 统一使用 LF 换行
+* text=auto eol=lf
+
+# Windows 批处理文件保留 CRLF
+*.bat text eol=crlf
+
+# 二进制文件不做换行转换
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
